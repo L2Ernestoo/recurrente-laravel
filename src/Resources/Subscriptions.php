@@ -2,6 +2,7 @@
 
 namespace Recurrente\Laravel\Resources;
 
+use InvalidArgumentException;
 use Recurrente\Laravel\RecurrenteClient;
 
 class Subscriptions
@@ -35,6 +36,15 @@ class Subscriptions
     }
 
     /**
+     * @param  array<string,mixed>  $data
+     * @return array<string,mixed>
+     */
+    public function updateWithIdempotencyKey(string $id, array $data, string $idempotencyKey): array
+    {
+        return $this->client->put("/subscriptions/{$id}", $data, $this->idempotencyHeaders($idempotencyKey));
+    }
+
+    /**
      * Calcula el prorrateo de un cambio sin aplicarlo.
      *
      * @param  array<string,mixed>  $data  Mismo cuerpo que update()
@@ -56,6 +66,23 @@ class Subscriptions
         return $this->client->delete("/subscriptions/{$id}");
     }
 
+    /**
+     * Cancela de inmediato con opciones como cancellation_details.
+     * Recurrente puede cobrar los ítems pendientes al cancelar.
+     *
+     * @param  array<string,mixed>  $data
+     * @return array<string,mixed>
+     */
+    public function cancelWithOptions(string $id, array $data = [], ?string $idempotencyKey = null): array
+    {
+        $path = "/subscriptions/{$id}";
+        $headers = $idempotencyKey === null ? [] : $this->idempotencyHeaders($idempotencyKey);
+
+        return $data === []
+            ? $this->client->delete($path, $headers)
+            : $this->client->deleteWithBody($path, $data, $headers);
+    }
+
     /** @return array<string,mixed> */
     public function invoiceItems(string $subscriptionId): array
     {
@@ -69,5 +96,15 @@ class Subscriptions
             "/subscriptions/{$subscriptionId}/invoice_items/{$invoiceItemId}",
             $idempotencyKey ? ['Idempotency-Key' => $idempotencyKey] : [],
         );
+    }
+
+    /** @return array<string,string> */
+    private function idempotencyHeaders(string $key): array
+    {
+        if (trim($key) === '') {
+            throw new InvalidArgumentException('La clave de idempotencia no puede estar vacía.');
+        }
+
+        return ['Idempotency-Key' => $key];
     }
 }

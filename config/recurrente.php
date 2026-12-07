@@ -9,6 +9,7 @@ return [
     | puede sobreescribirlas en runtime (por ejemplo, leyéndolas desde la base
     | de datos) construyendo un RecurrenteClient con llaves explícitas.
     */
+    // Compatibilidad con configuraciones anteriores. La API usa secret_key.
     'public_key'     => env('RECURRENTE_PUBLIC_KEY'),
     'secret_key'     => env('RECURRENTE_SECRET_KEY'),
     'webhook_secret' => env('RECURRENTE_WEBHOOK_SECRET'),

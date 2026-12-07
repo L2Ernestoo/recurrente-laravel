@@ -141,6 +141,15 @@ class RecurrenteClient
         return $this->send('delete', $path, ['headers' => $headers]);
     }
 
+    /**
+     * @param  array<string,mixed>  $payload
+     * @param  array<string,string>  $headers
+     */
+    public function deleteWithBody(string $path, array $payload, array $headers = []): array
+    {
+        return $this->send('delete', $path, ['json' => $payload, 'headers' => $headers]);
+    }
+
     // ── Núcleo ──────────────────────────────────────────────────────────────
 
     /**
@@ -166,7 +175,7 @@ class RecurrenteClient
             'post'   => $request->post($url, $options['json'] ?? []),
             'put'    => $request->put($url, $options['json'] ?? []),
             'patch'  => $request->patch($url, $options['json'] ?? []),
-            'delete' => $request->delete($url),
+            'delete' => $request->delete($url, $options['json'] ?? []),
             default  => throw new RecurrenteException("Método HTTP no soportado: {$method}"),
         };
 

@@ -4,6 +4,8 @@ namespace Recurrente\Laravel\Tests;
 
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Recurrente\Laravel\DataObjects\CheckoutData;
+use Recurrente\Laravel\DataObjects\CheckoutUpdateData;
 use Recurrente\Laravel\RecurrenteClient;
 
 class ResourcesTest extends TestCase
@@ -79,6 +81,101 @@ class ResourcesTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->method() === 'DELETE'
             && str_ends_with($r->url(), '/subscriptions/su_1/invoice_items/ii_1')
             && $r->hasHeader('Idempotency-Key', 'key-1'));
+    }
+
+    public function test_subscription_writes_accept_idempotency_and_keep_a_body_optional_for_cancel(): void
+    {
+        $subscriptions = $this->client->forAccount('ac_connected')->subscriptions();
+        $update = ['act' => 'unpause'];
+        $cancellation = ['cancellation_details' => ['feedback' => 'unused']];
+
+        $subscriptions->updateWithIdempotencyKey('su_1', $update, 'unpause-9');
+        $subscriptions->cancelWithOptions('su_1', $cancellation, 'cancel-9');
+        $subscriptions->cancelWithOptions('su_1', idempotencyKey: 'cancel-without-body-9');
+        $subscriptions->cancel('su_1');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && str_ends_with($request->url(), '/subscriptions/su_1')
+            && $request->data() === $update
+            && $request->hasHeader('X-ACCOUNT-ID', 'ac_connected')
+            && $request->hasHeader('Idempotency-Key', 'unpause-9'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+            && str_ends_with($request->url(), '/subscriptions/su_1')
+            && $request->data() === $cancellation
+            && $request->hasHeader('X-ACCOUNT-ID', 'ac_connected')
+            && $request->hasHeader('Idempotency-Key', 'cancel-9'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+            && $request->body() === ''
+            && $request->hasHeader('Idempotency-Key', 'cancel-without-body-9'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE'
+            && $request->body() === ''
+            && ! $request->hasHeader('Idempotency-Key'));
+    }
+
+    public function test_checkout_retry_sends_the_same_key_and_body_without_changing_legacy_create(): void
+    {
+        $checkout = $this->client->forAccount('ac_connected')->checkouts();
+        $data = CheckoutData::make()->withPrice('price_1', 2);
+
+        $checkout->createWithIdempotencyKey($data, 'checkout-ord-7');
+        $checkout->createWithIdempotencyKey($data->toArray(), 'checkout-ord-7');
+        $checkout->create($data);
+
+        $requests = Http::recorded()->pluck(0);
+        $this->assertCount(3, $requests);
+        $this->assertSame($requests[0]->body(), $requests[1]->body());
+        $this->assertSame($requests[0]->body(), $requests[2]->body());
+        foreach ([$requests[0], $requests[1]] as $request) {
+            $this->assertSame('POST', $request->method());
+            $this->assertSame('https://app.recurrente.com/api/checkouts', $request->url());
+            $this->assertTrue($request->hasHeader('Idempotency-Key', 'checkout-ord-7'));
+            $this->assertTrue($request->hasHeader('X-ACCOUNT-ID', 'ac_connected'));
+        }
+        $this->assertFalse($requests[2]->hasHeader('Idempotency-Key'));
+    }
+
+    public function test_checkout_patch_serializes_sparse_changes_and_empty_maps_as_json_objects(): void
+    {
+        $data = CheckoutUpdateData::make()
+            ->addItem('price_1', 2)
+            ->addItem('price_1', 3, ['slot' => 'segunda-fila'])
+            ->updateItem('it_1', metadata: [])
+            ->removeItem('it_2')
+            ->updateItem('it_3', quantity: 4)
+            ->metadata([]);
+
+        $this->client->checkouts()->update('ch_1', $data->toArray(), 'patch-9');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
+            && str_ends_with($request->url(), '/checkouts/ch_1')
+            && $request->hasHeader('Idempotency-Key', 'patch-9'));
+
+        [$request] = Http::recorded()->first();
+        $this->assertSame(['items' => [
+            ['price_id' => 'price_1', 'quantity' => 2],
+            ['price_id' => 'price_1', 'quantity' => 3, 'metadata' => ['slot' => 'segunda-fila']],
+            ['id' => 'it_1', 'metadata' => []],
+            ['id' => 'it_2', 'deleted' => true],
+            ['id' => 'it_3', 'quantity' => 4],
+        ], 'metadata' => []], json_decode($request->body(), true, flags: JSON_THROW_ON_ERROR));
+
+        $json = json_decode($request->body(), flags: JSON_THROW_ON_ERROR);
+        $this->assertInstanceOf(\stdClass::class, $json->metadata);
+        $this->assertInstanceOf(\stdClass::class, $json->items[2]->metadata);
+    }
+
+    public function test_checkout_patch_preserves_explicit_empty_metadata_for_existing_callers(): void
+    {
+        $legacy = CheckoutData::make()->metadata([]);
+        $this->assertSame([], $legacy->toArray());
+
+        $this->client->checkouts()->update('ch_legacy', $legacy);
+        $this->client->checkouts()->update('ch_raw', ['items' => [['id' => 'it_1', 'metadata' => []]]]);
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/checkouts/ch_legacy')
+            && $request->body() === '{"metadata":{}}');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/checkouts/ch_raw')
+            && $request->body() === '{"items":[{"id":"it_1","metadata":{}}]}');
     }
 
     public function test_refunds(): void
