@@ -2,6 +2,10 @@
 
 Todas las versiones siguen [SemVer](https://semver.org/lang/es/). Los cambios de una versión menor (1.x) son compatibles hacia atrás.
 
+## [1.1.2] - 2026-12-07
+
+- Actualiza el autor del paquete a `L2Ernestoo` en el README y en Composer.
+
 ## [1.1.1] - 2026-12-07
 
 - El paquete se publica en Packagist como `l2ernestoo/recurrente-laravel`. Si tu aplicación tiene el nombre anterior como dependencia directa, sigue la [guía de migración](UPGRADE.md#cambio-de-nombre-en-packagist).

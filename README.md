@@ -4,7 +4,9 @@
 
 SDK no oficial de [Recurrente](https://recurrente.com) (pasarela de pagos de Guatemala) para Laravel. Permite crear checkouts, productos con precios recurrentes (suscripciones), gestionar suscripciones, clientes, reembolsos y cupones, y **verificar la firma de los webhooks**.
 
-> Paquete extraído del proyecto ArrendaLes. Framework: Laravel 11/12/13, PHP 8.2+.
+Desarrollado por [L2Ernestoo](https://github.com/L2Ernestoo).
+
+> Framework: Laravel 11/12/13, PHP 8.2+.
 
 ## Instalación
 
@@ -13,7 +15,7 @@ composer require l2ernestoo/recurrente-laravel:^1.1
 php artisan vendor:publish --tag=recurrente-config
 ```
 
-Si ya tienes `arrendales/recurrente-laravel`, sigue la [guía de migración](UPGRADE.md#cambio-de-nombre-en-packagist).
+Si instalaste el SDK con el nombre anterior, sigue la [guía de migración](UPGRADE.md#cambio-de-nombre-en-packagist).
 
 Configura tus llaves en `.env` (o inyéctalas en runtime, ver abajo):
 
