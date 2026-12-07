@@ -2,6 +2,7 @@
 
 namespace Recurrente\Laravel\Resources;
 
+use InvalidArgumentException;
 use Recurrente\Laravel\DataObjects\CheckoutData;
 use Recurrente\Laravel\RecurrenteClient;
 
@@ -22,6 +23,23 @@ class Checkouts
         return $this->client->post('/checkouts', $payload);
     }
 
+    /**
+     * Crea un checkout que se puede reintentar con la misma clave y el mismo cuerpo.
+     *
+     * @param  array<string,mixed>|CheckoutData  $data
+     * @return array<string,mixed>
+     */
+    public function createWithIdempotencyKey(array|CheckoutData $data, string $idempotencyKey): array
+    {
+        if (trim($idempotencyKey) === '') {
+            throw new InvalidArgumentException('La clave de idempotencia no puede estar vacía.');
+        }
+
+        $payload = $data instanceof CheckoutData ? $data->toArray() : $data;
+
+        return $this->client->post('/checkouts', $payload, ['Idempotency-Key' => $idempotencyKey]);
+    }
+
     /** @return array<string,mixed> */
     public function get(string $id): array
     {
@@ -38,15 +56,27 @@ class Checkouts
     }
 
     /**
-     * Actualiza un checkout abierto (items, success_url, cancel_url, metadata,
-     * expires_at, discount_code).
+     * Aplica cambios parciales a un checkout abierto. Para mutar filas, usa
+     * un array de cambios o CheckoutUpdateData::toArray().
      *
      * @param  array<string,mixed>|CheckoutData  $data
      * @return array<string,mixed>
      */
     public function update(string $id, array|CheckoutData $data, ?string $idempotencyKey = null): array
     {
-        $payload = $data instanceof CheckoutData ? $data->toArray() : $data;
+        $payload = $data instanceof CheckoutData ? $data->toUpdateArray() : $data;
+
+        if (($payload['metadata'] ?? null) === []) {
+            $payload['metadata'] = (object) [];
+        }
+
+        if (is_array($payload['items'] ?? null)) {
+            foreach ($payload['items'] as $index => $item) {
+                if (is_array($item) && ($item['metadata'] ?? null) === []) {
+                    $payload['items'][$index]['metadata'] = (object) [];
+                }
+            }
+        }
 
         return $this->client->patch("/checkouts/{$id}", $payload, $idempotencyKey ? ['Idempotency-Key' => $idempotencyKey] : []);
     }

@@ -1,5 +1,19 @@
 # Guía de actualización
 
+## De 1.1.2 a 1.2.0
+
+Las llamadas existentes a `create()`, `update()` y `cancel()` conservan sus
+firmas. Puedes adoptar `createWithIdempotencyKey()`,
+`updateWithIdempotencyKey()` y `cancelWithOptions()` operación por operación.
+Guarda la clave con el intento original si la aplicación controla el reintento.
+
+- **Webhooks con envoltorio.** Los accesores ahora leen `data` cuando el valor falta en el nivel superior. Los sobres de tokenización y los eventos que solo traen `data.event_type` pueden empezar a coincidir con un handler existente. Revisa los efectos del handler antes del despliegue. `fromRequest()` lee el JSON original, así que la metadata conserva espacios y cadenas vacías presentes en el cuerpo. `resourceId()` identifica el cuerpo y `activityId()` identifica el sobre cuando existe. Para deduplicar entregas Svix, usa `messageId` en vez del ID del recurso.
+- **Entrega de webhooks.** Si usaste el ejemplo anterior que marcaba la entrega en caché antes de encolar el trabajo, migra al [ejemplo transaccional](docs/webhooks.md) o a un mecanismo duradero equivalente. El paquete deja la migración y la cola a cargo de la aplicación.
+- **Cambios en checkouts.** Una `metadata` explícitamente vacía en `update()` ahora se envía como `{}`. Omite ese campo para que el PATCH no solicite un cambio de metadata. Para nuevas ediciones usa `CheckoutUpdateData::make()->toArray()`.
+- **Sandbox.** Verifica que la llave TEST se creó en un Sandbox y que el secreto del webhook pertenece al endpoint de ese mismo ambiente. `Recurrente::test()` confirma el contexto efectivo.
+
+Antes de actualizar los sitios activos, valida el flujo completo en Sandbox y despliega primero en una instancia de prueba. Conserva el registro de eventos ya procesados durante el cambio de consumidor.
+
 ## Cambio de nombre en Packagist
 
 Si tu aplicación tiene `arrendales/recurrente-laravel` como dependencia directa,

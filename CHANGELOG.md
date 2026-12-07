@@ -2,6 +2,24 @@
 
 Todas las versiones siguen [SemVer](https://semver.org/lang/es/). Los cambios de una versión menor (1.x) son compatibles hacia atrás.
 
+## [1.2.0] - 2026-12-07
+
+### Agregado
+
+- `checkouts()->createWithIdempotencyKey()` y `subscriptions()->updateWithIdempotencyKey()` permiten enviar una clave de idempotencia sin cambiar las firmas existentes. `subscriptions()->cancelWithOptions()` admite clave y cuerpo opcionales para una cancelación inmediata.
+- `CheckoutUpdateData` construye mutaciones parciales para agregar, modificar o eliminar filas de checkouts abiertos.
+- Accesores de webhook para recurso, actividad, intent, cuenta, Sandbox, método guardado, cobro masivo y correlación con Terminal.
+
+### Corregido
+
+- `WebhookEvent` lee el JSON original y reconoce sobres de Terminal y de tokenización con sus campos anidados. Los helpers legacy siguen reconociendo los mismos tipos.
+- Los PATCH de checkout preservan un mapa de metadata explícitamente vacío como `{}`. El cuerpo de creación de `CheckoutData` conserva la serialización anterior.
+
+### Documentación
+
+- Guía de recepción duradera de webhooks, configuración de Sandbox, ejemplos de reintento y [guía de actualización a 1.2.0](UPGRADE.md#de-112-a-120).
+- [Proceso de publicación](RELEASING.md) para preparar y verificar cada versión de GitHub y Packagist.
+
 ## [1.1.2] - 2026-12-07
 
 - Actualiza el autor del paquete a `L2Ernestoo` en el README y en Composer.

@@ -10,7 +10,7 @@ class WebhookEndpoints
 
     /**
      * Registra una URL de webhooks. La respuesta incluye "signingSecret"
-     * (whsec_...) SOLO en esta llamada: guárdalo como RECURRENTE_WEBHOOK_SECRET.
+     * (whsec_...): guárdalo como RECURRENTE_WEBHOOK_SECRET.
      *
      * @param  array<string,mixed>  $metadata
      * @return array<string,mixed>

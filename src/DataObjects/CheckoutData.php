@@ -27,6 +27,8 @@ class CheckoutData
     /** @var array<string,mixed> */
     protected array $metadata = [];
 
+    private bool $metadataWasSet = false;
+
     /** @var array<string,mixed> */
     protected array $extra = [];
 
@@ -167,6 +169,7 @@ class CheckoutData
     public function metadata(array $metadata): self
     {
         $this->metadata = $metadata;
+        $this->metadataWasSet = true;
 
         return $this;
     }
@@ -212,6 +215,26 @@ class CheckoutData
         $this->paymentMethodTypes = array_values($types);
 
         return $this;
+    }
+
+    /**
+     * Preserva la metadata vacía explícita en los PATCH hechos con este builder.
+     * Para nuevas integraciones de PATCH usa CheckoutUpdateData.
+     *
+     * @return array<string,mixed>
+     */
+    public function toUpdateArray(): array
+    {
+        $payload = $this->toArray();
+        $metadata = array_key_exists('metadata', $this->extra)
+            ? $this->extra['metadata']
+            : ($this->metadataWasSet ? $this->metadata : null);
+
+        if ($metadata === [] && ! array_key_exists('metadata', $payload)) {
+            $payload['metadata'] = (object) [];
+        }
+
+        return $payload;
     }
 
     /** @return array<string,mixed> */

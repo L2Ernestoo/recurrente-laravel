@@ -6,32 +6,34 @@ SDK no oficial de [Recurrente](https://recurrente.com) (pasarela de pagos de Gua
 
 Desarrollado por [L2Ernestoo](https://github.com/L2Ernestoo).
 
-> Framework: Laravel 11/12/13, PHP 8.2+.
+> Laravel 11 y 12 con PHP 8.2 o superior. Laravel 13 requiere PHP 8.3 o superior.
 
 ## Instalación
 
 ```bash
-composer require l2ernestoo/recurrente-laravel:^1.1
+composer require l2ernestoo/recurrente-laravel:^1.2
 php artisan vendor:publish --tag=recurrente-config
 ```
 
 Si instalaste el SDK con el nombre anterior, sigue la [guía de migración](UPGRADE.md#cambio-de-nombre-en-packagist).
 
-Configura tus llaves en `.env` (o inyéctalas en runtime, ver abajo):
+Para probar, abre un Sandbox desde **Configuración → Desarrolladores → Sandbox** en Recurrente. Usa la llave TEST de ese Sandbox y registra el webhook en el mismo entorno. [Primer pago de prueba](https://docs.recurrente.com/guias-espanol/comenzar/primer-pago-de-prueba)
+
+Configura tus llaves en `.env` o inyéctalas al crear el cliente.
 
 ```env
-RECURRENTE_PUBLIC_KEY=pk_...
 RECURRENTE_SECRET_KEY=sk_...
 RECURRENTE_WEBHOOK_SECRET=whsec_...
-RECURRENTE_MODE=test
 # Opcional: cuenta conectada por defecto (header X-ACCOUNT-ID)
 RECURRENTE_ACCOUNT_ID=
 ```
 
-La llave secreta decide el ambiente: `sk_test_...` opera en sandbox y `sk_live_...` en producción. Para comprobarlo:
+La llave secreta elige el ambiente. `sk_test_...` pertenece a un Sandbox y `sk_live_...` opera en producción. `RECURRENTE_MODE` es informativo y `RECURRENTE_PUBLIC_KEY` solo se conserva por compatibilidad. Comprueba el ambiente con la misma instancia y contexto de cuenta con que harás las operaciones. [Autenticación](https://docs.recurrente.com/guias-espanol/comenzar/autenticacion)
 
 ```php
-Recurrente::test(); // ['environment' => 'sandbox', ...]
+use Recurrente\Laravel\Facades\Recurrente;
+
+$credentials = Recurrente::test(); // environment: sandbox o live; sandbox_id cuando aplica
 ```
 
 ## Checkouts
@@ -54,6 +56,31 @@ return redirect($checkout['checkout_url']);
 
 Otras opciones del builder: `discountCode()`, `expiresAt()`, `setupMode()` (tokenizar tarjeta sin cobrar), `bankTransferMemo()`, `claveEnabled(false)` y `with([...])` para campos que el builder aún no modela.
 
+Para reintentar la creación de la misma sesión, usa una clave que guardaste con el intento de tu orden.
+
+```php
+$checkout = Recurrente::checkouts()->createWithIdempotencyKey($data, $checkoutAttemptKey);
+```
+
+Reutiliza la misma clave con el mismo cuerpo si se pierde la respuesta. Recurrente recupera la creación original durante 24 horas y responde `409` si la clave se usa con otro cuerpo o el intento sigue en curso. Si el resultado sigue incierto, concilia el intento antes de iniciar otro. [Crear checkout](https://docs.recurrente.com/referencia-api/api-reference/checkouts/create-checkout)
+
+### Editar un checkout abierto
+
+Envía solo los cambios de las filas afectadas. Agrega una fila con `price_id`, y modifica o elimina una fila con el ID `it_…` que devuelve Recurrente. La cantidad indica el total nuevo de la fila. Un array vacío explícito de metadata se envía como `{}` para limpiarla.
+
+```php
+use Recurrente\Laravel\DataObjects\CheckoutUpdateData;
+
+$changes = CheckoutUpdateData::make()
+    ->addItem('price_abc', quantity: 2)
+    ->updateItem('it_keep', quantity: 3, metadata: [])
+    ->removeItem('it_remove');
+
+$checkout = Recurrente::checkouts()->update('ch_123', $changes->toArray(), $checkoutEditKey);
+```
+
+`update()` también acepta un array de mutaciones. La respuesta trae todas las filas vigentes del checkout. [Actualizar checkout](https://docs.recurrente.com/referencia-api/api-reference/checkouts/update-checkout)
+
 ### Métodos de pago (solo items inline)
 
 Recurrente solo permite elegir métodos de pago por item en **items inline**. Con `withPrice()` / `withProduct()` se usa la configuración del producto.
@@ -72,7 +99,7 @@ CheckoutData::make()
 ```php
 use Recurrente\Laravel\RecurrenteClient;
 
-$client = new RecurrenteClient(secretKey: $secretFromDb, publicKey: $publicFromDb);
+$client = new RecurrenteClient(secretKey: $secretFromDb);
 $client->subscriptions()->cancel($subscriptionId);
 
 // Operar sobre una cuenta conectada (X-ACCOUNT-ID):
@@ -104,6 +131,20 @@ Recurrente::subscriptions()->previewProration('su_123', [...]);
 Recurrente::subscriptions()->cancel('su_123');
 ```
 
+Para escrituras que pueden cobrar, guarda una clave distinta por operación y reutilízala en sus reintentos.
+
+```php
+$subscriptions = Recurrente::subscriptions();
+$subscriptions->updateWithIdempotencyKey('su_123', ['act' => 'unpause'], $resumeAttemptKey);
+$subscriptions->cancelWithOptions(
+    'su_456',
+    ['cancellation_details' => ['feedback' => 'unused']],
+    idempotencyKey: $cancelAttemptKey,
+);
+```
+
+La cancelación del ejemplo es inmediata y puede cobrar los ítems pendientes. Para programarla, usa `updateWithIdempotencyKey()` con `cancel_at` o `cancel_at_period_end`. [Actualizar suscripción](https://docs.recurrente.com/referencia-api/api-reference/subscriptions/update-subscription) · [Cancelar suscripción](https://docs.recurrente.com/referencia-api/api-reference/subscriptions/cancel-subscription)
+
 ## Clientes
 
 ```php
@@ -124,7 +165,7 @@ Recurrente::customers()->update($customer['id'], ['phone' => '+50255555555']);
 ```php
 // Siempre con una llave de idempotencia para que un reintento no reembolse dos veces
 Recurrente::refunds()->create('in_123', idempotencyKey: "refund-{$order->id}");
-Recurrente::refunds()->create('in_123', amountInCents: 5000);   // parcial (según procesador)
+Recurrente::refunds()->create('in_456', amountInCents: 5000, idempotencyKey: "refund-{$refundAttemptId}");
 Recurrente::refunds()->void('rf_123');
 
 Recurrente::intents()->list(['from_time' => '2026-01-01T00:00:00Z']);
@@ -139,66 +180,22 @@ Recurrente::coupons()->create([...]);
 
 ```php
 $endpoint = Recurrente::webhookEndpoints()->create(url: route('webhooks.recurrente'));
-// Guarda $endpoint['signingSecret'] como RECURRENTE_WEBHOOK_SECRET: solo se devuelve aquí.
+// Guarda $endpoint['signingSecret'] como RECURRENTE_WEBHOOK_SECRET.
 ```
 
 ### Recibir eventos
 
-La forma más simple es el middleware `recurrente.webhook`, que responde 400 si la firma no es válida:
-
-```php
-// routes/api.php (sin CSRF)
-use Recurrente\Laravel\Webhooks\EventType;
-use Recurrente\Laravel\Webhooks\WebhookEvent;
-
-Route::post('/webhooks/recurrente', function (Request $request) {
-    $event = WebhookEvent::fromRequest($request);
-
-    // Los webhooks pueden llegar más de una vez: deduplica.
-    if (! Cache::add('recurrente:'.$event->idempotencyKey(), true, now()->addDay())) {
-        return response()->noContent();
-    }
-
-    if ($event->isIntentSucceeded()) {
-        ActivatePlan::dispatch($event->checkoutId(), $event->metaValue('organization_id'));
-    } elseif ($event->isSubscriptionEnded()) {
-        CancelPlan::dispatch($event->subscriptionId());
-    } elseif ($event->is(EventType::REFUND_CREATE)) {
-        // ...
-    }
-
-    return response()->noContent();
-})->middleware('recurrente.webhook')->name('webhooks.recurrente');
-```
-
-O verificando manualmente:
-
-```php
-public function handle(Request $request, WebhookVerifier $verifier)
-{
-    abort_unless($verifier->verifyRequest($request), 400); // usa RECURRENTE_WEBHOOK_SECRET
-
-    $event = WebhookEvent::fromRequest($request);
-    // ...
-}
-```
+Usa el middleware `recurrente.webhook` para verificar la firma antes de aceptar el mensaje. Guarda la entrega con `svix-id` y registra el trabajo de forma duradera antes de responder `2xx`. La [guía de recepción y reintentos](docs/webhooks.md) incluye una transacción de Laravel para ambos pasos, el manejo de eventos unificados y legacy, y el ejemplo de tokenización.
 
 ### Formatos de evento: `intent.*` vs `payment_intent.*`
 
-Recurrente envía los cobros en dos formatos:
+Usa una sola familia por acción de negocio cuando la cuenta emita ambos formatos. `isIntentSucceeded()` detecta el formato unificado y `isPaymentCompleted()` conserva sus coincidencias legacy. Usa `paymentId()` para correlacionarlos si Recurrente incluye la referencia. [Migrar a webhooks unificados](https://docs.recurrente.com/guias-espanol/guias/migrar-a-webhooks-unificados)
 
-| Cuenta | Recibe |
-|---|---|
-| Creada antes del formato unificado | **ambos**: `payment_intent.succeeded` **y** `intent.succeeded` por cada cobro |
-| Creada después | solo `intent.succeeded` |
+`EventType` contiene constantes para los eventos más comunes del SDK. Usa `WebhookEvent::is()` con el nombre publicado para otros tipos. Recurrente utiliza Svix y el SDK también conserva el esquema HMAC configurable. [Catálogo de Recurrente](https://docs.recurrente.com/referencia-api/api-reference/webhook-events/llms.txt)
 
-- `isIntentSucceeded()` / `isIntentFailed()` detectan el formato unificado.
-- `isPaymentCompleted()` / `isPaymentFailed()` detectan el legacy (sin cambios desde 1.0).
-- **Escucha solo uno de los dos.** Si escuchas ambos, procesarías cada cobro dos veces. `paymentId()` devuelve el mismo `pa_...` en los dos formatos por si necesitas deduplicar entre ellos.
+## Versiones y actualizaciones
 
-Todos los tipos documentados están en `EventType`. Datos útiles del evento: `checkoutId()`, `customerId()`, `subscriptionId()`, `paymentId()`, `amountInCents()`, `currency()`, `status()`, `metadata()` y `metaValue()`.
-
-Esquemas de firma soportados: `svix` (por defecto, el que usa Recurrente) y `hmac`. Configurable en `config/recurrente.php`.
+Consulta el [changelog](CHANGELOG.md), la [guía de actualización](UPGRADE.md) y el [proceso de publicación](RELEASING.md).
 
 ## Tests
 

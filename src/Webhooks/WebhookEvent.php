@@ -27,23 +27,24 @@ class WebhookEvent
      */
     public static function fromArray(array $payload, ?string $messageId = null): self
     {
-        // Recurrente envía { event_type, id, ... } con los datos en el nivel
-        // superior; soportamos también variantes con "data" para ser tolerantes.
-        $type = $payload['event_type']
-            ?? $payload['type']
-            ?? $payload['event']
+        $data = $payload['data'] ?? $payload;
+        $data = is_array($data) ? $data : [];
+
+        $type = self::scalarString($payload['event_type'] ?? null)
+            ?? self::scalarString($payload['eventType'] ?? null)
+            ?? self::scalarString($data['event_type'] ?? null)
+            ?? self::scalarString($payload['type'] ?? null)
+            ?? self::scalarString($payload['event'] ?? null)
             ?? 'unknown';
 
-        $id = $payload['id']
-            ?? $payload['event_id']
-            ?? ($payload['data']['id'] ?? null);
-
-        $data = $payload['data'] ?? $payload;
+        $id = self::scalarString($payload['id'] ?? null)
+            ?? self::scalarString($payload['event_id'] ?? null)
+            ?? self::scalarString($data['id'] ?? null);
 
         return new self(
-            (string) $type,
-            $id !== null ? (string) $id : null,
-            is_array($data) ? $data : [],
+            $type,
+            $id,
+            $data,
             $payload,
             $messageId,
         );
@@ -52,8 +53,10 @@ class WebhookEvent
     public static function fromRequest(Request $request): self
     {
         $messageId = $request->header('svix-id') ?? $request->header('webhook-id');
+        $content = $request->getContent();
+        $payload = $content === '' ? $request->json()->all() : (array) json_decode($content, true);
 
-        return self::fromArray($request->json()->all(), $messageId);
+        return self::fromArray($payload, $messageId);
     }
 
     // ── Tipo de evento ──────────────────────────────────────────────────────
@@ -144,10 +147,7 @@ class WebhookEvent
      */
     public function metadata(): array
     {
-        $metadata = $this->data['metadata']
-            ?? $this->raw['metadata']
-            ?? $this->raw['checkout']['metadata']
-            ?? [];
+        $metadata = $this->data['metadata'] ?? $this->payloadValue('metadata', 'checkout.metadata');
 
         return is_array($metadata) ? $metadata : [];
     }
@@ -158,17 +158,23 @@ class WebhookEvent
     }
 
     /**
-     * ID del pago ("pa_...") igual en ambos formatos: el unificado lo trae en
-     * legacy_id / payment.id y el legacy como id. Úsalo para deduplicar
-     * cuando tu cuenta recibe intent.* y payment_intent.* del mismo cobro.
+     * ID del pago para correlacionar los formatos unificado y legacy cuando
+     * Recurrente publica la referencia. Usa intentId() para el ID canónico.
      */
     public function paymentId(): ?string
     {
-        $value = $this->raw['legacy_id']
-            ?? $this->raw['payment']['id']
-            ?? (str_starts_with((string) $this->id, 'pa_') ? $this->id : null);
+        $value = $this->stringOrNull($this->payloadValue('legacy_id', 'payment.id'));
+        if ($value !== null) {
+            return $value;
+        }
 
-        return $value !== null ? (string) $value : null;
+        $resourceId = $this->resourceId();
+        $legacyPayment = in_array(strstr($this->type, '.', true), [
+            'payment_intent', 'bank_transfer_intent', 'automated_bank_transfer_intent',
+            'crypto_intent', 'balance_intent', 'cash_intent', 'akisi_intent',
+        ], true);
+
+        return ($legacyPayment || str_starts_with((string) $resourceId, 'pa_')) ? $resourceId : null;
     }
 
     /** Clave de idempotencia por entrega: svix-id si existe; si no, tipo + id. */
@@ -177,42 +183,114 @@ class WebhookEvent
         return $this->messageId ?? $this->type.':'.($this->id ?? md5(json_encode($this->raw) ?: ''));
     }
 
+    /** ID de la actividad del sobre, cuando Recurrente lo incluye. */
+    public function activityId(): ?string
+    {
+        return $this->stringOrNull($this->raw['eventId'] ?? $this->raw['event_id'] ?? null);
+    }
+
+    /** ID del recurso en el cuerpo del evento. */
+    public function resourceId(): ?string
+    {
+        return $this->stringOrNull($this->data['id'] ?? $this->raw['id'] ?? null)
+            ?? ($this->id !== $this->activityId() ? $this->id : null);
+    }
+
+    /** ID unificado del intento de pago, cuando está disponible. */
+    public function intentId(): ?string
+    {
+        $id = $this->stringOrNull($this->payloadValue('intent_id')) ?? $this->resourceId();
+
+        return str_starts_with((string) $id, 'in_') ? $id : null;
+    }
+
+    public function accountId(): ?string
+    {
+        return $this->stringOrNull($this->payloadValue('account_id'));
+    }
+
+    public function sandboxId(): ?string
+    {
+        return $this->stringOrNull($this->payloadValue('sandbox_id'));
+    }
+
     public function checkoutId(): ?string
     {
-        return $this->stringOrNull($this->raw['checkout']['id'] ?? $this->raw['checkout_id'] ?? null);
+        return $this->stringOrNull($this->payloadValue('checkout.id', 'checkout_id'));
     }
 
     public function customerId(): ?string
     {
-        return $this->stringOrNull($this->raw['customer_id'] ?? $this->raw['customer']['id'] ?? null);
+        return $this->stringOrNull($this->payloadValue('customer_id', 'customer.id'));
+    }
+
+    public function paymentMethodId(): ?string
+    {
+        return $this->stringOrNull($this->payloadValue('payment_method_id', 'checkout.payment_method.id'));
+    }
+
+    public function bulkChargeId(): ?string
+    {
+        return $this->stringOrNull($this->payloadValue('bulk_charge.id'));
+    }
+
+    public function terminalId(): ?string
+    {
+        return $this->stringOrNull($this->payloadValue('checkout.metadata.terminal_id') ?? $this->metaValue('terminal_id'));
+    }
+
+    public function externalId(): ?string
+    {
+        return $this->stringOrNull($this->payloadValue('checkout.metadata.external_id') ?? $this->metaValue('external_id'));
     }
 
     public function subscriptionId(): ?string
     {
         if (str_starts_with($this->type, 'subscription.')) {
-            return $this->id;
+            return $this->resourceId();
         }
 
-        return $this->stringOrNull($this->raw['subscription']['id'] ?? null);
+        return $this->stringOrNull($this->payloadValue('subscription.id'));
     }
 
     public function amountInCents(): ?int
     {
-        return isset($this->raw['amount_in_cents']) ? (int) $this->raw['amount_in_cents'] : null;
+        $amount = $this->payloadValue('amount_in_cents');
+
+        return is_numeric($amount) ? (int) $amount : null;
     }
 
     public function currency(): ?string
     {
-        return $this->stringOrNull($this->raw['currency'] ?? null);
+        return $this->stringOrNull($this->payloadValue('currency'));
     }
 
     public function status(): ?string
     {
-        return $this->stringOrNull($this->raw['status'] ?? null);
+        return $this->stringOrNull($this->payloadValue('status'));
     }
 
     protected function stringOrNull(mixed $value): ?string
     {
-        return $value !== null && ! is_array($value) ? (string) $value : null;
+        return self::scalarString($value);
+    }
+
+    private static function scalarString(mixed $value): ?string
+    {
+        return (is_scalar($value) || $value instanceof \Stringable) ? (string) $value : null;
+    }
+
+    private function payloadValue(string ...$paths): mixed
+    {
+        foreach ([$this->raw, $this->data] as $payload) {
+            foreach ($paths as $path) {
+                $value = data_get($payload, $path);
+                if ($value !== null) {
+                    return $value;
+                }
+            }
+        }
+
+        return null;
     }
 }

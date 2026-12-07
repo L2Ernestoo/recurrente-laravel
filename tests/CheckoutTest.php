@@ -60,4 +60,27 @@ class CheckoutTest extends TestCase
             CheckoutData::make()->withInlineItem('Plan', 100)
         );
     }
+
+    public function test_idempotent_create_surfaces_a_conflict_without_repeating_the_request(): void
+    {
+        Http::fake([
+            'app.recurrente.com/api/checkouts' => Http::response([
+                'code' => 'idempotency_key_in_progress',
+                'message' => 'El checkout aún está en proceso.',
+            ], 409),
+        ]);
+
+        try {
+            (new RecurrenteClient('sk_test_abc'))->checkouts()->createWithIdempotencyKey(
+                CheckoutData::make()->withPrice('price_1'),
+                'checkout-ord-7',
+            );
+            $this->fail('Se esperaba RecurrenteException para la respuesta HTTP 409.');
+        } catch (RecurrenteException $exception) {
+            $this->assertSame(409, $exception->getCode());
+            $this->assertSame('idempotency_key_in_progress', $exception->response['code']);
+        }
+
+        Http::assertSentCount(1);
+    }
 }
