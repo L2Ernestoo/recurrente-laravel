@@ -9,9 +9,11 @@ SDK no oficial de [Recurrente](https://recurrente.com) (pasarela de pagos de Gua
 ## Instalación
 
 ```bash
-composer require arrendales/recurrente-laravel:^1.1
+composer require l2ernestoo/recurrente-laravel:^1.1
 php artisan vendor:publish --tag=recurrente-config
 ```
+
+Si ya tienes `arrendales/recurrente-laravel`, sigue la [guía de migración](UPGRADE.md#cambio-de-nombre-en-packagist).
 
 Configura tus llaves en `.env` (o inyéctalas en runtime, ver abajo):
 

@@ -2,6 +2,10 @@
 
 Todas las versiones siguen [SemVer](https://semver.org/lang/es/). Los cambios de una versión menor (1.x) son compatibles hacia atrás.
 
+## [1.1.1] - 2026-12-07
+
+- El paquete se publica en Packagist como `l2ernestoo/recurrente-laravel`. Si tu aplicación tiene el nombre anterior como dependencia directa, sigue la [guía de migración](UPGRADE.md#cambio-de-nombre-en-packagist).
+
 ## [1.1.0] - 2026-11-05
 
 Alinea el paquete con la [API actual de Recurrente](https://docs.recurrente.com). **Sin cambios incompatibles**: el código escrito para 1.0 sigue funcionando igual.

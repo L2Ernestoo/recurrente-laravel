@@ -1,6 +1,19 @@
 # Guía de actualización
 
-## De `dev-master` a una versión estable
+## Cambio de nombre en Packagist
+
+Si tu aplicación tiene `arrendales/recurrente-laravel` como dependencia directa,
+cambia al nuevo paquete desde la raíz de tu aplicación.
+
+```bash
+composer remove arrendales/recurrente-laravel --no-update
+composer require l2ernestoo/recurrente-laravel:^1.1
+```
+
+Puedes seguir usando los mismos imports de `Recurrente\Laravel`, las variables
+`RECURRENTE_*` y la configuración publicada.
+
+## De `dev-master` a 1.0 con el nombre anterior
 
 Hasta la 1.0, el paquete solo existía en Packagist como `dev-master`. Con `dev-master`, cualquier `composer update` instala lo último que se suba a la rama, sin control de versiones. Cambia la restricción en tu `composer.json`:
 
