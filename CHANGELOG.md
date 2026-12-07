@@ -2,7 +2,7 @@
 
 Todas las versiones siguen [SemVer](https://semver.org/lang/es/). Los cambios de una versión menor (1.x) son compatibles hacia atrás.
 
-## [1.2.0] - Sin publicar
+## [1.2.0] - 2026-12-07
 
 ### Agregado
 

@@ -11,7 +11,7 @@ Desarrollado por [L2Ernestoo](https://github.com/L2Ernestoo).
 ## Instalación
 
 ```bash
-composer require l2ernestoo/recurrente-laravel:^1.1
+composer require l2ernestoo/recurrente-laravel:^1.2
 php artisan vendor:publish --tag=recurrente-config
 ```
 
