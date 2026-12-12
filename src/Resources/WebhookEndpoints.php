@@ -24,6 +24,26 @@ class WebhookEndpoints
         ], static fn ($v) => $v !== null));
     }
 
+    public function createWithUid(string $url, string $uid, ?string $description = null, array $metadata = []): array
+    {
+        if (trim($uid) === '') {
+            throw new \InvalidArgumentException('El UID del endpoint no puede estar vacío.');
+        }
+
+        return $this->client->post('/webhook_endpoints', array_filter([
+            'url' => $url,
+            'uid' => $uid,
+            'description' => $description,
+            'metadata' => $metadata ?: null,
+        ], static fn ($value) => $value !== null));
+    }
+
+    /** Requiere escritura. La respuesta incluye signingSecret y debe mantenerse privada. */
+    public function get(string $idOrUid): array
+    {
+        return $this->client->get('/webhook_endpoints/'.rawurlencode($idOrUid));
+    }
+
     /** @return array<string,mixed> */
     public function list(): array
     {

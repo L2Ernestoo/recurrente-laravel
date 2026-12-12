@@ -1,5 +1,14 @@
 # Guía de actualización
 
+## De 1.2.0 a 1.3.0 (en preparación)
+
+La actualización es opcional para quienes usan 1.2.0. Conserva las firmas existentes, argumentos con nombre, alias, configuración y formatos de retorno. No requiere migraciones, cambios de namespace, publicación de configuración ni un nuevo endpoint de webhook.
+
+1. Antes del despliegue, conserva el `composer.lock` anterior. Cuando se publique, prueba `composer require l2ernestoo/recurrente-laravel:^1.3` en una rama de la aplicación. Si extiendes el cliente o los recursos, revisa posibles colisiones con los nuevos nombres del [changelog](CHANGELOG.md).
+2. Prueba los flujos existentes en staging. Mantén `list()` si tu código espera una página. Adopta `cursor()` para iterar objetos y `detailed()` solo donde manejes explícitamente estados HTTP, incluidos los errores.
+3. Activa los nuevos [flujos de pago](docs/pagos.md) uno por uno después de [validarlos en Sandbox](docs/sandbox.md). El SDK no registra webhooks ni reintenta cobros automáticamente.
+4. Para revertir, desactiva el código que usa la nueva API, restaura el código y el lock anteriores y ejecuta `composer install`. Concilia operaciones pendientes antes de reenviarlas. Revertir el SDK no revierte cargos ni modifica el estado en Recurrente.
+
 ## De 1.1.2 a 1.2.0
 
 Las llamadas existentes a `create()`, `update()` y `cancel()` conservan sus

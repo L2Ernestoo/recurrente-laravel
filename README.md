@@ -193,6 +193,13 @@ Usa una sola familia por acción de negocio cuando la cuenta emita ambos formato
 
 `EventType` contiene constantes para los eventos más comunes del SDK. Usa `WebhookEvent::is()` con el nombre publicado para otros tipos. Recurrente utiliza Svix y el SDK también conserva el esquema HMAC configurable. [Catálogo de Recurrente](https://docs.recurrente.com/referencia-api/api-reference/webhook-events/llms.txt)
 
+## Novedades de 1.3.0 en preparación
+
+- [Pagos, Terminal y consultas](docs/pagos.md) explica cómo recorrer resultados por cursor, leer estados y encabezados HTTP, verificar métodos guardados y distinguir entre un cobro inmediato y un crédito para la próxima factura.
+- [Pruebas en Sandbox](docs/sandbox.md) muestra cómo registrar y consultar un webhook por ID o UID, recuperar su secreto con permiso de escritura, simular entregas, adelantar renovaciones y probar Akisí.
+
+Estas funciones aún no están en la versión estable 1.2.0.
+
 ## Versiones y actualizaciones
 
 Consulta el [changelog](CHANGELOG.md), la [guía de actualización](UPGRADE.md) y el [proceso de publicación](RELEASING.md).
