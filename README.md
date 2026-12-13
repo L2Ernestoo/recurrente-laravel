@@ -11,7 +11,7 @@ Desarrollado por [L2Ernestoo](https://github.com/L2Ernestoo).
 ## Instalación
 
 ```bash
-composer require l2ernestoo/recurrente-laravel:^1.2
+composer require l2ernestoo/recurrente-laravel:^1.3
 php artisan vendor:publish --tag=recurrente-config
 ```
 
@@ -193,12 +193,12 @@ Usa una sola familia por acción de negocio cuando la cuenta emita ambos formato
 
 `EventType` contiene constantes para los eventos más comunes del SDK. Usa `WebhookEvent::is()` con el nombre publicado para otros tipos. Recurrente utiliza Svix y el SDK también conserva el esquema HMAC configurable. [Catálogo de Recurrente](https://docs.recurrente.com/referencia-api/api-reference/webhook-events/llms.txt)
 
-## Novedades de 1.3.0 en preparación
+## Novedades de 1.3.0
 
 - [Pagos, Terminal y consultas](docs/pagos.md) explica cómo recorrer resultados por cursor, leer estados y encabezados HTTP, verificar métodos guardados y distinguir entre un cobro inmediato y un crédito para la próxima factura.
 - [Pruebas en Sandbox](docs/sandbox.md) muestra cómo registrar y consultar un webhook por ID o UID, recuperar su secreto con permiso de escritura, simular entregas, adelantar renovaciones y probar Akisí.
 
-Estas funciones aún no están en la versión estable 1.2.0.
+Si usas 1.2.0, consulta la [guía de actualización](UPGRADE.md#de-120-a-130). Los comandos de Terminal se probaron con respuestas HTTP simuladas. Queda pendiente validar el POS físico.
 
 ## Versiones y actualizaciones
 

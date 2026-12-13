@@ -1,6 +1,6 @@
 # Reproducir las pruebas en Sandbox
 
-Usa una cuenta de prueba aislada, datos ficticios y una llave TEST con los permisos necesarios. Los eventos llegan a los endpoints configurados en ese Sandbox. Aísla también los consumidores y las colas de tu aplicación. Los ejemplos requieren la versión 1.3.0 en preparación.
+Usa una cuenta de prueba aislada, datos ficticios y una llave TEST con los permisos necesarios. Los eventos llegan a los endpoints configurados en ese Sandbox. Aísla también los consumidores y las colas de tu aplicación. Los ejemplos requieren la versión 1.3.0 o posterior.
 
 ```php
 use Recurrente\Laravel\Facades\Recurrente;
