@@ -2,6 +2,18 @@
 
 Todas las versiones siguen [SemVer](https://semver.org/lang/es/). Los cambios de una versión menor (1.x) son compatibles hacia atrás.
 
+## [1.3.0] - 2026-12-12
+
+### Agregado
+
+- `detailed()` expone estado, encabezados, JSON y bytes de la respuesta HTTP. `cursor()` recorre listas en ambas direcciones sin modificar `list()`.
+- `paymentMethods()` consulta métodos guardados por cuenta o cliente. `oneTimePayments()` admite cargos directos, cargos de suscripción y créditos para el siguiente ciclo.
+- `webhookEndpoints()->createWithUid()` y `get()` permiten registrar un UID y recuperar el endpoint y su secreto con permiso de escritura.
+- `testClocks()` y `testHelpers()` cubren renovaciones, eventos de prueba y operaciones simuladas de Akisí.
+- `terminalSessions()`, `terminalPrintCommands()` y `terminalBatchCloses()` incorporan comandos de cobro, cancelación, impresión y cierre de lote.
+
+Consulta la [guía de actualización](UPGRADE.md), los [ejemplos de pagos](docs/pagos.md) y la [matriz de validación en Sandbox](docs/sandbox.md).
+
 ## [1.2.0] - 2026-12-07
 
 ### Agregado

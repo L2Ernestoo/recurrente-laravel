@@ -103,4 +103,25 @@ class BackwardCompatibilityTest extends TestCase
         $this->assertTrue($verifier->verify('body', ['X-Sig' => $sig], 'secret'));
         $this->assertFalse($verifier->verify('body', ['X-Sig' => $sig], ''));
     }
+
+    public function test_resources_still_use_overridden_send_and_legacy_signatures(): void
+    {
+        $client = new class('test') extends RecurrenteClient {
+            protected function send(string $method, string $path, array $options): array
+            {
+                return [$method, $path, $options];
+            }
+        };
+
+        $this->assertSame(['get', '/webhook_endpoints', ['query' => [], 'headers' => []]],
+            $client->webhookEndpoints()->list());
+        $this->assertSame(['post', '/webhook_endpoints', [
+            'json' => ['url' => 'https://example.test', 'metadata' => ['k' => 'v']],
+            'headers' => [],
+        ]], $client->webhookEndpoints()->create(url: 'https://example.test', metadata: ['k' => 'v']));
+        $this->assertSame(['get', '/products', ['query' => ['page' => 1], 'headers' => []]],
+            $client->products()->list(filters: ['page' => 1]));
+        $this->assertSame(['delete', '/test', ['headers' => ['X-Example' => '1']]],
+            $client->delete(path: '/test', headers: ['X-Example' => '1']));
+    }
 }
